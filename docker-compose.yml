@@ -1,0 +1,54 @@
+version: "3.9"
+
+services:
+  # ── OSS Assistant (Qwen2.5 via HuggingFace Inference API) ──────────────────
+  oss-assistant:
+    build:
+      context: ./oss_assistant
+      dockerfile: Dockerfile
+    container_name: oss-assistant
+    ports:
+      - "5001:5001"
+    environment:
+      - HF_API_KEY=${HF_API_KEY}
+      - OSS_MODEL_ID=${OSS_MODEL_ID:-Qwen/Qwen2.5-72B-Instruct}
+      - MAX_HISTORY_TURNS=${MAX_HISTORY_TURNS:-10}
+      - MAX_TOKENS=${MAX_TOKENS:-1024}
+      - PORT=5001
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── Frontier Assistant (Claude Sonnet via Anthropic API) ───────────────────
+  frontier-assistant:
+    build:
+      context: ./frontier_assistant
+      dockerfile: Dockerfile
+    container_name: frontier-assistant
+    ports:
+      - "5002:5002"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - FRONTIER_MODEL_ID=${FRONTIER_MODEL_ID:-claude-sonnet-4-20250514}
+      - MAX_HISTORY_TURNS=${MAX_HISTORY_TURNS:-10}
+      - MAX_TOKENS=${MAX_TOKENS:-1024}
+      - PORT=5002
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── Static Web Dashboard ───────────────────────────────────────────────────
+  dashboard:
+    image: nginx:alpine
+    container_name: ai-eval-dashboard
+    ports:
+      - "3000:80"
+    volumes:
+      - ./static:/usr/share/nginx/html:ro
+    restart: unless-stopped
